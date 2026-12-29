@@ -77,8 +77,7 @@ export function renderDiagram(diagram, container) {
       const bg = el('rect', { class: 'label-bg' });
       label.append(bg);
       labelLayer.append(label);
-      const text = multilineText(label, edge.labelLines, edge.labelAt);
-      fitBackground(bg, text, 5, 1);
+      multilineText(label, edge.labelLines, edge.labelAt);
     }
   }
 
@@ -93,7 +92,14 @@ export function renderDiagram(diagram, container) {
     });
   }
 
+  fitLabelBackgrounds(svg);
   return svg;
+}
+
+export function fitLabelBackgrounds(svg) {
+  for (const label of svg.querySelectorAll('[data-label]')) {
+    fitBackground(label.querySelector('.label-bg'), label.querySelector('text'), 5, 1);
+  }
 }
 
 function el(name, attrs = {}, children = []) {
@@ -124,9 +130,10 @@ function multilineText(parent, lines, at) {
 // Sizes the label's background rect so the label "cuts" the line it sits on.
 // Measured in bold, since labels are bold while their step is emphasized.
 function fitBackground(bg, text, padX, padY) {
+  const fontWeight = text.style.fontWeight;
   text.style.fontWeight = '700';
   const box = text.getBBox();
-  text.style.fontWeight = '';
+  text.style.fontWeight = fontWeight;
   bg.setAttribute('x', box.x - padX);
   bg.setAttribute('y', box.y - padY);
   bg.setAttribute('width', box.width + padX * 2);

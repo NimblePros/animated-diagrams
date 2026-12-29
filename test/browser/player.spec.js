@@ -22,6 +22,47 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => window.harnessReady);
 });
 
+test.describe('hidden mounts', () => {
+  test('fits label backgrounds once a hidden ancestor becomes visible', async ({ page }) => {
+    await page.evaluate(async () => {
+      const hidden = document.createElement('section');
+      hidden.hidden = true;
+      const root = document.createElement('div');
+      hidden.append(root);
+      document.body.append(hidden);
+      window.player = await window.engine.mountDiagram(window.sample, root, { startWhenVisible: false });
+      hidden.hidden = false;
+      window.player.showStep(3);
+    });
+    await expect.poll(() => page.evaluate(() => {
+      const label = document.querySelector('[data-label="a-b"]');
+      const bg = label.querySelector('.label-bg').getBBox();
+      const text = label.querySelector('text').getBBox();
+      return text.width > 0 && text.height > 0 &&
+        bg.x <= text.x && bg.y <= text.y &&
+        bg.x + bg.width >= text.x + text.width &&
+        bg.y + bg.height >= text.y + text.height;
+    })).toBe(true);
+  });
+
+  test('destroy disconnects pending label measurement', async ({ page }) => {
+    const initial = await page.evaluate(async () => {
+      const root = document.createElement('div');
+      root.hidden = true;
+      document.body.append(root);
+      window.player = await window.engine.mountDiagram(window.sample, root, { startWhenVisible: false });
+      const width = root.querySelector('.label-bg').getAttribute('width');
+      window.player.destroy();
+      root.hidden = false;
+      return width;
+    });
+    // Let the browser deliver any ResizeObserver notifications.
+    await page.evaluate(() => new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(page.locator('.label-bg')).toHaveAttribute('width', initial);
+  });
+});
+
 test.describe('controls', () => {
   test('Play and Pause, with their enabled states', async ({ page }) => {
     await mount(page, { startWhenVisible: false });
