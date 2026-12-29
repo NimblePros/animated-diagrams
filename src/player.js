@@ -33,7 +33,7 @@
 // browser's built-in speech synthesis as it appears. If the voice is still
 // talking when the next caption is due, the animation waits for it.
 
-import { renderDiagram } from './diagram-renderer.js';
+import { fitLabelBackgrounds, renderDiagram } from './diagram-renderer.js';
 import { buildTimeline } from './diagram-animator.js';
 
 const PLAYER_CSS = new URL('./diagram.css', import.meta.url).href;
@@ -98,6 +98,22 @@ export async function mountDiagram(diagram, root, {
   await Promise.all(DIAGRAM_FONTS.map((font) => document.fonts.load(font).catch(() => {})));
   await document.fonts.ready;
   const svg = renderDiagram(diagram, root.querySelector('.stage'));
+
+  // Hidden slides or tabs have no measurable text at mount time. Measure once
+  // they become visible, independently of playback and the autoplay observer.
+  let labelObserver = null;
+  const hasSize = () => {
+    const { width, height } = svg.getBoundingClientRect();
+    return width > 0 && height > 0;
+  };
+  if (!hasSize() && svg.querySelector('[data-label]')) {
+    labelObserver = new ResizeObserver(() => {
+      if (!hasSize()) return;
+      fitLabelBackgrounds(svg);
+      labelObserver.disconnect();
+    });
+    labelObserver.observe(svg);
+  }
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -307,6 +323,7 @@ export async function mountDiagram(diagram, root, {
   function destroy() {
     keyTarget?.removeEventListener('keydown', onKeydown);
     observer?.disconnect();
+    labelObserver?.disconnect();
     stopAt = null;
     stopSpeech();
     timeline.pause();
